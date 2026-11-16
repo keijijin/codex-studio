@@ -130,12 +130,15 @@ export function registerIpcHandlers(): void {
     if (typeof content !== 'string') {
       throw new Error('Invalid file content')
     }
-    await workspaceService.writeFile(target, content)
+    const resolved = workspaceService.resolveWithinWorkspace(target)
+    await workspaceService.writeFile(resolved, content)
     // Avoid editor echo-reload; still push Explorer tree refresh.
+    // Mark both paths — chokidar may emit the watched path or the realpath.
     fileWatcherService.markInternalWrite(target)
+    fileWatcherService.markInternalWrite(resolved)
     fileWatcherService.notifyTreeChanged()
-    void auditLog('file:write', { path: target, bytes: content.length })
-    void hooksService.onFileSave(target)
+    void auditLog('file:write', { path: resolved, bytes: content.length })
+    void hooksService.onFileSave(resolved)
   })
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, () => {

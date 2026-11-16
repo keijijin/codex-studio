@@ -3,7 +3,7 @@ import type { AgentMessage } from '@codex/llm-adapters'
 /**
  * Improved heuristic token estimate:
  * - ASCII / latin: ~4 chars per token
- * - CJK / fullwidth: ~1.5 chars per token (closer to real BPE for JP/CN)
+ * - CJK / fullwidth: ~1.2 chars per token (Qwen BPE; prefer over-estimate for local -c)
  * - Includes tool_calls JSON when present
  */
 export function estimateTokens(text: string): number {
@@ -15,7 +15,7 @@ export function estimateTokens(text: string): number {
     if (code <= 0x7f) ascii++
     else other++
   }
-  return Math.max(1, Math.ceil(ascii / 4 + other / 1.5))
+  return Math.max(1, Math.ceil(ascii / 4 + other / 1.2))
 }
 
 function estimateMessageTokens(m: AgentMessage): number {

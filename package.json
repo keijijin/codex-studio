@@ -27,6 +27,7 @@
     "test:e2e": "pnpm build && playwright test",
     "test:benchmark": "vitest run tests/agent-benchmark.test.ts",
     "cli": "bash scripts/sanitize-node-options-and-run.sh pnpm exec tsx packages/cli/src/cli.ts",
+    "llamacpp:server": "bash scripts/llama-server.sh",
     "postinstall": "node scripts/rebuild-native.mjs && node scripts/patch-electron-name.mjs",
     "patch:electron-name": "node scripts/patch-electron-name.mjs",
     "package": "pnpm build && electron-builder",

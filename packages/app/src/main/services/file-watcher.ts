@@ -72,9 +72,10 @@ export class FileWatcherService {
     this.indexRules = null
   }
 
-  /** Skip reloading the open editor tab for our own write (1s). Tree still updates. */
+  /** Skip reloading the open editor tab for our own write. Tree still updates. */
   markInternalWrite(path: string): void {
-    this.suppressFileChangedUntil.set(path, Date.now() + 1000)
+    // awaitWriteFinish + slow disks can delay the FS event past 1s.
+    this.suppressFileChangedUntil.set(path, Date.now() + 2500)
   }
 
   /** Debounced push so Explorer re-fetches the full tree. */

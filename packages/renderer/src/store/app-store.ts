@@ -670,9 +670,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       const existing = tabs.find((t) => t.path === path)
 
       // Only refresh tabs the user already opened — never auto-open new ones.
-      if (existing) {
+      // Never clobber unsaved edits (save echo / agent write / external editors).
+      if (existing && !existing.isDirty) {
         if (existing.kind === 'pdf' || isPdfFile(existing.name)) {
           const binary = await window.codex.file.readBinary(path)
+          const current = get().tabs.find((t) => t.path === path)
+          if (!current || current.isDirty) return
           set({
             tabs: get().tabs.map((t) =>
               t.path === path
@@ -689,6 +692,10 @@ export const useAppStore = create<AppState>((set, get) => ({
           })
         } else {
           const content = await window.codex.file.read(path)
+          const current = get().tabs.find((t) => t.path === path)
+          if (!current || current.isDirty) return
+          // Skip no-op reloads so Monaco does not reset the cursor.
+          if (current.content === content) return
           set({
             tabs: get().tabs.map((t) =>
               t.path === path ? { ...t, content, isDirty: false } : t,
@@ -796,21 +803,31 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   updateTabContent: (path: string, content: string) => {
     set({
-      tabs: get().tabs.map((t) =>
-        t.path === path ? { ...t, content, isDirty: t.content !== content } : t,
-      ) })
+      tabs: get().tabs.map((t) => {
+        if (t.path !== path) return t
+        if (t.content === content) return t
+        return { ...t, content, isDirty: true }
+      }),
+    })
   },
 
   saveActiveFile: async () => {
-    const { tabs, activeTabPath } = get()
+    const { activeTabPath } = get()
     if (!activeTabPath) return
-    const tab = tabs.find((t) => t.path === activeTabPath)
+    const tab = get().tabs.find((t) => t.path === activeTabPath)
     if (!tab) return
     if (tab.kind === 'pdf' || isPdfFile(tab.name)) return
 
-    await window.codex.file.write(tab.path, tab.content)
+    const savedPath = tab.path
+    const savedContent = tab.content
+    await window.codex.file.write(savedPath, savedContent)
+    // Re-read tabs after await — typing during save must not be wiped.
     set({
-      tabs: tabs.map((t) => (t.path === activeTabPath ? { ...t, isDirty: false } : t)),
+      tabs: get().tabs.map((t) => {
+        if (t.path !== savedPath) return t
+        // Still dirty if the buffer moved on while the write was in flight.
+        return { ...t, isDirty: t.content !== savedContent }
+      }),
     })
     void get().refreshFileTree()
   },

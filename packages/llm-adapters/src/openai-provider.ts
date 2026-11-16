@@ -15,25 +15,37 @@ import { toOpenAIMessages } from './openai-messages'
 import { createOpenAIClient } from './create-clients'
 import { usageFromOpenAIChunk } from './usage-utils'
 import { openAiMaxOutputParams } from './openai-params'
+import { openAiCompatibleCacheOpts, sortedOpenAiTools } from './openai-cache'
 
 export class OpenAIProvider implements LLMProvider {
   id = 'openai' as const
 
   async *chat(messages: ChatMessage[], options: ChatOptions): AsyncGenerator<StreamChunk> {
     const client = createOpenAIClient({ apiKey: options.apiKey })
+    const cache = openAiCompatibleCacheOpts({
+      promptCacheKey: options.promptCacheKey,
+      enablePromptCache: options.enablePromptCache,
+      provider: 'openai',
+    })
 
     try {
       const mapped: OpenAI.Chat.ChatCompletionMessageParam[] = messages.map((m) => {
         if (m.role === 'system') {
           return {
             role: 'system',
-            content: typeof m.content === 'string' ? m.content : m.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n'),
+            content:
+              typeof m.content === 'string'
+                ? m.content
+                : m.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n'),
           }
         }
         if (m.role === 'assistant') {
           return {
             role: 'assistant',
-            content: typeof m.content === 'string' ? m.content : m.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n'),
+            content:
+              typeof m.content === 'string'
+                ? m.content
+                : m.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n'),
           }
         }
         return {
@@ -41,13 +53,17 @@ export class OpenAIProvider implements LLMProvider {
           content: m.content,
         }
       })
-      const stream = await client.chat.completions.create({
-        model: options.model,
-        messages: mapped,
-        stream: true,
-        stream_options: { include_usage: true },
-        ...openAiMaxOutputParams(options.maxTokens),
-      }, { signal: options.signal })
+      const stream = await client.chat.completions.create(
+        {
+          model: options.model,
+          messages: mapped,
+          stream: true,
+          stream_options: { include_usage: true },
+          ...openAiMaxOutputParams(options.maxTokens),
+          ...(cache.body ?? {}),
+        } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
+        { signal: options.signal, headers: cache.headers },
+      )
 
       let usage: LlmUsage | undefined
       for await (const chunk of stream) {
@@ -68,24 +84,26 @@ export class OpenAIProvider implements LLMProvider {
     options: AgentChatOptions,
   ): AsyncGenerator<AgentStreamChunk> {
     const client = createOpenAIClient({ apiKey: options.apiKey })
+    const cache = openAiCompatibleCacheOpts({
+      promptCacheKey: options.promptCacheKey,
+      enablePromptCache: options.enablePromptCache,
+      provider: 'openai',
+    })
 
     try {
-      const stream = await client.chat.completions.create({
-        model: options.model,
-        messages: toOpenAIMessages(messages),
-        tools: options.tools.map((t) => ({
-          type: 'function' as const,
-          function: {
-            name: t.name,
-            description: t.description,
-            parameters: t.parameters,
-          },
-        })),
-        tool_choice: 'auto',
-        stream: true,
-        stream_options: { include_usage: true },
-        ...openAiMaxOutputParams(options.maxTokens),
-      }, { signal: options.signal })
+      const stream = await client.chat.completions.create(
+        {
+          model: options.model,
+          messages: toOpenAIMessages(messages),
+          tools: sortedOpenAiTools(options.tools),
+          tool_choice: 'auto',
+          stream: true,
+          stream_options: { include_usage: true },
+          ...openAiMaxOutputParams(options.maxTokens),
+          ...(cache.body ?? {}),
+        } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
+        { signal: options.signal, headers: cache.headers },
+      )
 
       const pending: Record<number, { id: string; name: string; arguments: string }> = {}
       let yieldedTools = false

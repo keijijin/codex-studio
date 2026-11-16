@@ -554,7 +554,7 @@ export function SettingsForm({ onSaved, onCancel, compact }: SettingsFormProps) 
                   />
                   <p style={{ margin: '6px 0 0', fontSize: 11, color: '#858585' }}>
                     llama-server の OpenAI 互換 API（例: {DEFAULT_LLAMACPP_MODEL}）。現在のサーバは
-                    -c 32768。不一致だと Context size exceeded になります。
+                    -c（scripts/llama-server.sh 既定 65536）。不一致だと Context size exceeded になります。
                   </p>
                 </>
               )}
@@ -1140,7 +1140,7 @@ export function SettingsForm({ onSaved, onCancel, compact }: SettingsFormProps) 
                   checked={cost.enablePromptCache}
                   onChange={(e) => setCost((c) => ({ ...c, enablePromptCache: e.target.checked }))}
                 />
-                プロンプトキャッシュ（Anthropic など対応プロバイダ）
+                プロンプトキャッシュ（Anthropic: tools/system/履歴の安定プレフィックスを再利用）
               </label>
               <label style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <input

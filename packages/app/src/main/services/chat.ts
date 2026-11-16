@@ -295,6 +295,7 @@ export class ChatService {
             signal: abortController.signal,
             maxTokens: effectiveMaxOutputTokens(settings, runtime.provider, 'chat'),
             enablePromptCache: settings.cost?.enablePromptCache !== false,
+            promptCacheKey: sessionId,
           })) {
             if (chunk.type === 'text') {
               assistantContent += chunk.delta
@@ -410,8 +411,9 @@ export class ChatService {
   ): ChatMessage[] {
     const lastUser = [...history].reverse().find((m) => m.role === 'user')?.content ?? ''
     const languageBlock = formatLanguageInstruction(detectReplyLanguage(lastUser))
+    // Language / skill after stable core so Anthropic prompt cache can hit tools+system.
     const messages: ChatMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT + languageBlock + rulesPrompt },
+      { role: 'system', content: SYSTEM_PROMPT + rulesPrompt + languageBlock },
     ]
 
     for (const msg of history) {

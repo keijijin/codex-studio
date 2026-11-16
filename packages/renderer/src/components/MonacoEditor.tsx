@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import Editor from '@monaco-editor/react'
 import type { editor } from 'monaco-editor'
 import { CODEX_EDITOR_THEME, CODEX_EDITOR_THEME_LIGHT } from '@renderer/monaco-setup'
@@ -18,6 +19,24 @@ export function MonacoEditor({ tabPath }: { tabPath?: string | null }) {
 
   const path = tabPath ?? activeTabPath
   const activeTab = tabs.find((t) => t.path === path)
+  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
+  const applyingExternalRef = useRef(false)
+  const activeTabRef = useRef(activeTab)
+  activeTabRef.current = activeTab
+
+  // External disk/agent updates: apply only when the buffer is clean and diverges.
+  // Avoid controlled `value` — it breaks IME composition and jumps the caret.
+  useEffect(() => {
+    const ed = editorRef.current
+    if (!ed || !activeTab) return
+    if (activeTab.isDirty) return
+    if (ed.getValue() === activeTab.content) return
+    applyingExternalRef.current = true
+    const position = ed.getPosition()
+    ed.setValue(activeTab.content)
+    if (position) ed.setPosition(position)
+    applyingExternalRef.current = false
+  }, [activeTab?.path, activeTab?.content, activeTab?.isDirty])
 
   if (!activeTab) {
     return (
@@ -39,18 +58,30 @@ export function MonacoEditor({ tabPath }: { tabPath?: string | null }) {
       path={activeTab.path}
       language={language}
       theme={editorTheme}
-      value={activeTab.content}
+      defaultValue={activeTab.content}
       loading={
         <div className="flex h-full items-center justify-center text-sm text-text-muted">
           読み込み中...
         </div>
       }
-      onChange={(value) => updateTabContent(activeTab.path, value ?? '')}
+      onChange={(value) => {
+        if (applyingExternalRef.current) return
+        updateTabContent(activeTab.path, value ?? '')
+      }}
       options={getEditorOptions(language)}
       onMount={(editorInstance, monaco) => {
+        editorRef.current = editorInstance
+        // Monaco reuses models by path — align with the store after reopen.
+        if (editorInstance.getValue() !== activeTab.content) {
+          applyingExternalRef.current = true
+          editorInstance.setValue(activeTab.content)
+          applyingExternalRef.current = false
+        }
         ensureInlineCompletionProvider(monaco)
         editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-          setActiveTab(activeTab.path)
+          const tab = activeTabRef.current
+          if (!tab) return
+          setActiveTab(tab.path)
           void saveActiveFile()
         })
         editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF, () => {
@@ -60,7 +91,8 @@ export function MonacoEditor({ tabPath }: { tabPath?: string | null }) {
           void editorInstance.getAction('editor.action.startFindReplaceAction')?.run()
         })
         editorInstance.onDidFocusEditorText(() => {
-          setActiveTab(activeTab.path)
+          const tab = activeTabRef.current
+          if (tab) setActiveTab(tab.path)
         })
       }}
     />

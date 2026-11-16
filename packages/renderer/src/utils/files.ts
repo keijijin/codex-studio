@@ -11,8 +11,9 @@ export function isPdfFile(name: string): boolean {
   return name.split('.').pop()?.toLowerCase() === 'pdf'
 }
 
-export function defaultMdViewMode(name: string): MdViewMode {
-  return isMarkdownFile(name) ? 'preview' : 'edit'
+export function defaultMdViewMode(_name: string): MdViewMode {
+  // Open in the editor so typing works immediately; preview is one click away.
+  return 'edit'
 }
 
 export function defaultTabKind(name: string): EditorTabKind {

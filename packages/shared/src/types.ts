@@ -55,8 +55,8 @@ export type LLMProviderId = 'openai' | 'anthropic' | 'ollama' | 'xai' | 'llamacp
 export const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434'
 export const DEFAULT_LLAMACPP_BASE_URL = 'http://127.0.0.1:8080'
 export const DEFAULT_LLAMACPP_MODEL = 'Qwen-AgentWorld-35B-A3B-UD-Q4_K_M.gguf'
-/** Must match llama-server `-c` (your current server uses 32768). */
-export const DEFAULT_LLAMACPP_CONTEXT_SIZE = 32_768
+/** Must match llama-server `-c` (scripts/llama-server.sh default). */
+export const DEFAULT_LLAMACPP_CONTEXT_SIZE = 65_536
 /**
  * Soft context budget for Ollama when the server does not expose `-c`.
  * Prefill dominates local latency — keep this modest unless the model is large-ctx.
@@ -185,7 +185,7 @@ export interface AppSettings {
     llamacppBaseUrl?: string
     /**
      * llama-server `-c` context size. Used to cap auto-compact so we don't
-     * send prompts larger than the server window (default 32768).
+     * send prompts larger than the server window (default 65536).
      */
     llamacppContextSize?: number
     /** Override xAI OpenAI-compatible base (default https://api.x.ai/v1) */

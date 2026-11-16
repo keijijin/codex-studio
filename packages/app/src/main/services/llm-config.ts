@@ -141,8 +141,11 @@ export function localPromptTokenCap(
       ? modelsLlamacppContextSize(settings.models)
       : modelsOllamaContextSize(settings.models)
   // Keep history reserve in sync with the local output clamp.
+  // Agent needs extra headroom for tool JSON schemas (not in history estimates).
   const maxOut = effectiveMaxOutputTokens(settings, provider, mode)
-  return Math.max(2_048, Math.floor(ctx * 0.7) - maxOut - 512)
+  const fill = mode === 'agent' ? 0.5 : 0.65
+  const toolReserve = mode === 'agent' ? 4_096 : 512
+  return Math.max(2_048, Math.floor(ctx * fill) - maxOut - toolReserve)
 }
 
 /**

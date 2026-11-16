@@ -9,10 +9,12 @@ import type {
   StreamChunk,
   ToolCall,
 } from './types'
+import type OpenAI from 'openai'
 import { parseToolArguments } from './types'
 import { toOpenAIMessages } from './openai-messages'
 import { createOpenAIClient } from './create-clients'
 import { usageFromOpenAIChunk } from './usage-utils'
+import { openAiCompatibleCacheOpts, sortedOpenAiTools } from './openai-cache'
 
 /** OpenAI-compatible Chat Completions endpoint for Grok. */
 export const DEFAULT_XAI_BASE_URL = 'https://api.x.ai/v1'
@@ -33,18 +35,29 @@ export class XaiProvider implements LLMProvider {
 
   async *chat(messages: ChatMessage[], options: ChatOptions): AsyncGenerator<StreamChunk> {
     const client = createClient(options)
+    const cache = openAiCompatibleCacheOpts({
+      promptCacheKey: options.promptCacheKey,
+      enablePromptCache: options.enablePromptCache,
+      provider: 'xai',
+    })
 
     try {
-      const stream = await client.chat.completions.create({
-        model: options.model,
-        messages: messages.map((m) => ({
-          role: m.role,
-          content: typeof m.content === 'string' ? m.content : m.content.map((p) => (p.type === 'text' ? p.text : '[image]')).join('\n'),
-        })),
-        stream: true,
-        stream_options: { include_usage: true },
-        ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
-      }, { signal: options.signal })
+      const stream = await client.chat.completions.create(
+        {
+          model: options.model,
+          messages: messages.map((m) => ({
+            role: m.role,
+            content:
+              typeof m.content === 'string'
+                ? m.content
+                : m.content.map((p) => (p.type === 'text' ? p.text : '[image]')).join('\n'),
+          })),
+          stream: true,
+          stream_options: { include_usage: true },
+          ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+        },
+        { signal: options.signal, headers: cache.headers },
+      )
 
       let usage: LlmUsage | undefined
       for await (const chunk of stream) {
@@ -65,24 +78,25 @@ export class XaiProvider implements LLMProvider {
     options: AgentChatOptions,
   ): AsyncGenerator<AgentStreamChunk> {
     const client = createClient(options)
+    const cache = openAiCompatibleCacheOpts({
+      promptCacheKey: options.promptCacheKey,
+      enablePromptCache: options.enablePromptCache,
+      provider: 'xai',
+    })
 
     try {
-      const stream = await client.chat.completions.create({
-        model: options.model,
-        messages: toOpenAIMessages(messages),
-        tools: options.tools.map((t) => ({
-          type: 'function' as const,
-          function: {
-            name: t.name,
-            description: t.description,
-            parameters: t.parameters,
-          },
-        })),
-        tool_choice: 'auto',
-        stream: true,
-        stream_options: { include_usage: true },
-        ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
-      }, { signal: options.signal })
+      const stream = await client.chat.completions.create(
+        {
+          model: options.model,
+          messages: toOpenAIMessages(messages),
+          tools: sortedOpenAiTools(options.tools),
+          tool_choice: 'auto',
+          stream: true,
+          stream_options: { include_usage: true },
+          ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+        } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
+        { signal: options.signal, headers: cache.headers },
+      )
 
       const pending: Record<number, { id: string; name: string; arguments: string }> = {}
       let yieldedTools = false

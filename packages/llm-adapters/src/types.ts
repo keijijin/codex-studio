@@ -33,6 +33,11 @@ export interface ChatOptions {
   maxTokens?: number
   /** Enable prompt caching when the provider supports it */
   enablePromptCache?: boolean
+  /**
+   * Stable id for automatic prompt-cache routing (OpenAI prompt_cache_key /
+   * xAI x-grok-conv-id). Prefer the chat session id.
+   */
+  promptCacheKey?: string
 }
 
 export interface LlmUsage {
@@ -67,6 +72,8 @@ export interface AgentChatOptions {
   signal?: AbortSignal
   maxTokens?: number
   enablePromptCache?: boolean
+  /** Same as ChatOptions.promptCacheKey — session-scoped cache affinity. */
+  promptCacheKey?: string
 }
 
 export type AgentStreamChunk =

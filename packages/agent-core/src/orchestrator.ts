@@ -122,7 +122,7 @@ Workspace root: ${workspaceRoot}
 
 You may only use Read, Grep, and Glob. Do not attempt to modify files or run shell commands.
 Return a concise factual report for the parent agent.
-Use markdown for formatting.${languageBlock}${rules}${personaBlock}${skillBlock}`
+Use markdown for formatting.${rules}${personaBlock}${skillBlock}${languageBlock}`
   }
 
   if (planMode) {
@@ -138,7 +138,7 @@ Structure the final answer as:
 3. Step-by-step plan (ordered, actionable)
 4. Risks / open questions
 
-Use markdown. After the user approves, they will switch to Agent mode to execute.${languageBlock}${rules}${personaBlock}${skillBlock}`
+Use markdown. After the user approves, they will switch to Agent mode to execute.${rules}${personaBlock}${skillBlock}${languageBlock}`
   }
 
   return `You are Codex Studio, an AI coding assistant with access to tools for reading, searching, and modifying the codebase.
@@ -163,7 +163,7 @@ To make changes, use Write or StrReplace.
 When the user asks for a tutorial / explainer video from docs or Markdown, use GenerateVideo (or the /video-tutorial skill).
 When the user asks for slides / presentation / PPTX / deck from docs or Markdown, use GeneratePresentation (or the /presentation skill).
 Use workspace-relative paths (e.g. README.md, packages/app/src/main/index.ts).
-Use markdown for formatting.${languageBlock}${rules}${personaBlock}${skillBlock}`
+Use markdown for formatting.${rules}${personaBlock}${skillBlock}${languageBlock}`
 }
 
 function resolvePermission(
@@ -307,6 +307,7 @@ export class AgentOrchestrator {
           signal: ctx.signal,
           maxTokens: ctx.maxTokens,
           enablePromptCache: ctx.enablePromptCache,
+          promptCacheKey: ctx.sessionId,
         })) {
           if (chunk.type === 'text') {
             assistantText += chunk.delta
